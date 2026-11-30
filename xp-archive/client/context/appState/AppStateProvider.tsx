@@ -12,22 +12,24 @@ export type SelectedContent = {
     versionId: string | undefined;
 };
 
+const CONTENT_PATH_REGEX = /\/xp\/(?<contentId>[^/]+)\/(?<locale>[^/]+)(?:\/(?<versionId>[^/]+))?/;
+
 const getSelectedContentFromPath = (): SelectedContent | undefined => {
     if (typeof window === 'undefined') {
         return undefined;
     }
 
-    const matches = /\/xp\/([^/]+)\/([^/]+)(?:\/([^/]+))?/.exec(window.location.pathname);
+    const pathMatch = CONTENT_PATH_REGEX.exec(window.location.pathname);
 
-    if (!matches) {
+    if (!pathMatch?.groups) {
         return undefined;
     }
 
-    const [, contentId, locale, versionId] = matches;
+    const { contentId, locale, versionId } = pathMatch.groups;
     return {
         contentId,
         locale,
-        versionId: versionId || undefined,
+        versionId,
     };
 };
 
