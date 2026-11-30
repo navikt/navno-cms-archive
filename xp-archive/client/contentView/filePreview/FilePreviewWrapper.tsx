@@ -22,7 +22,7 @@ export const FilePreviewWrapper = ({ content }: Props) => {
 
     return (
         <>
-            {isLoading ?? <Loader />}
+            {isLoading && <Loader />}
             {data && <FilePreview name={name || ''} file={data} />}
         </>
     );
