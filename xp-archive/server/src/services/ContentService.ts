@@ -39,10 +39,9 @@ export class ContentService {
         contentId: string,
         locale: string,
         versionId?: string,
-        expandAll?: boolean,
-        skipCache?: boolean
+        expandAll?: boolean
     ): Promise<ContentServiceResponse | null> {
-        if (this.openSearchClient && !skipCache && readFromIndex()) {
+        if (this.openSearchClient && readFromIndex()) {
             const openSearchDocument = versionId
                 ? await this.openSearchClient.getDocument<XpArchiveDocument>(
                       XP_ARCHIVE_INDEX,
