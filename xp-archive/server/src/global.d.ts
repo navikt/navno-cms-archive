@@ -10,6 +10,7 @@ declare global {
             HTML_RENDER_API: string;
             READ_FROM_INDEX?: string;
             ARCHIVE_INDEX_PREFIX?: string;
+            PDF_GENERATOR_URL?: string;
         }
     }
 }

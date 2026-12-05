@@ -6,3 +6,4 @@ openSearchInstance: cms-archive-prototype
 appName: navno-xp-archive
 readFromIndex: 'true'
 archiveIndexPrefix: replay-test-
+pdfGeneratorUrl: http://navno-cms-archive-pdf-generator
