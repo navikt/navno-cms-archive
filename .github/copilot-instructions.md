@@ -114,5 +114,5 @@ Each app has its own `.env-template`. Key vars:
 
 - Data fetched from `nav-enonicxp` proxy (URL: `XP_ORIGIN` env var) using `SERVICE_SECRET` header
 - `HTML_RENDER_API` used to render XP content components server-side via a separate render service
-- `READ_FROM_INDEX=true` serves documents, versions, the content tree and search from the OpenSearch index. Otherwise (the default) they come from XP live. Requires the `OPEN_SEARCH_*` vars
+- `READ_FROM_INDEX=true` serves documents and versions from the OpenSearch index. Otherwise (the default) they come from XP live. The content tree and search always come from XP. Requires the `OPEN_SEARCH_*` vars
 - PDF export uses Puppeteer (launched once per server process)

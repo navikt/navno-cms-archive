@@ -9,7 +9,6 @@ import { AttachmentService } from '../services/AttachmentService';
 import { PdfService } from '../services/PdfService';
 import { getBrowser } from '@common/server/utils/browser';
 import { SearchService } from 'services/SearchService';
-import { XpArchiveOpenSearchClient } from '../opensearch/XpArchiveOpenSearchClient';
 import { HtmlRenderer } from '../../../../common/src/server/ssr/htmlRenderer';
 
 export const setupSite = async (router: Router) => {
@@ -32,14 +31,13 @@ export const setupSite = async (router: Router) => {
 
 const setupApiRoutes = async (router: Router) => {
     await getBrowser();
-    const openSearchClient = new XpArchiveOpenSearchClient();
 
     const contentService = new ContentService();
-    const contentTreeService = new ContentTreeService(openSearchClient);
+    const contentTreeService = new ContentTreeService();
     const contentIconService = new ContentIconService();
     const attachmentService = new AttachmentService();
     const pdfService = new PdfService({ contentService });
-    const searchService = new SearchService(openSearchClient);
+    const searchService = new SearchService();
     router.get('/api/content', contentService.getContentHandler);
     router.get('/api/contentTree', contentTreeService.getContentTreeHandler);
     router.get('/api/contentIcon', contentIconService.getContentIconHandler);
