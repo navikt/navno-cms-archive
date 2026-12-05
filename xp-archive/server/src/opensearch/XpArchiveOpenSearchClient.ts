@@ -1,15 +1,29 @@
 import { Client, errors } from '@opensearch-project/opensearch';
 import { getErrorMessage } from '@common/shared/fetchUtils';
-import { XpArchiveDocument } from './types';
-
-// v3: ny indeks trengs for hver mapping-endring (kan ikke endre mapping på en
-// eksisterende indeks, og app-brukeren har ikke tilgang til å slette indekser).
-// v3 legger til parentPath (eksakt sti til direkte forelder) for å kunne bygge et
-// innholdstre fra OpenSearch i stedet for å være avhengig av XP live.
-// html forblir index: false fra v2.
-export const XP_ARCHIVE_INDEX = 'xp-archive-content-v3';
+import { PageSnapshot, SnapshotSummary } from './types';
 
 const { OpenSearchClientError, ResponseError } = errors;
+
+// The indices that navno-cms-archive-ingestion writes to. A test run of its replay writes them with a prefix,
+// such as `replay-test-`.
+const INDEX_PREFIX = process.env.ARCHIVE_INDEX_PREFIX ?? '';
+const SNAPSHOTS_INDEX = `${INDEX_PREFIX}ingestion-snapshots-v1`;
+const STATE_INDEX = `${INDEX_PREFIX}ingestion-state-v1`;
+
+// A page with more snapshots than this gets only the newest in its version list
+const MAX_SNAPSHOTS = 1000;
+
+// Everything the version list needs. The html and the text of a snapshot are left out, as they are large.
+const SUMMARY_FIELDS = [
+    'number',
+    'status',
+    'capturedAt',
+    'url',
+    'title',
+    'meta.displayName',
+    'meta.type',
+    'meta.language',
+];
 
 //TODO: logException foreløpig duplisert fra legacy-archive
 const logException = (e: unknown) => {
@@ -37,15 +51,23 @@ export class XpArchiveOpenSearchClient {
         });
     }
 
-    public async getDocument<Document>(index: string, id: string): Promise<Document | null> {
+    // The snapshots of a page, newest first, without their content. A page has the key `<content id>:<locale>`.
+    public async getSnapshots(key: string): Promise<SnapshotSummary[] | null> {
+        type SearchBody = { hits: { hits: Array<{ _source: SnapshotSummary }> } };
+
         return this.client
-            .get({ index, id })
+            .search({
+                index: SNAPSHOTS_INDEX,
+                body: {
+                    query: { term: { key } },
+                    sort: [{ number: { order: 'desc' } }],
+                    size: MAX_SNAPSHOTS,
+                    _source: SUMMARY_FIELDS,
+                },
+            })
             .then((result) => {
-                if (result.statusCode !== 200) {
-                    console.error(`Failed to get document: ${result.statusCode}`);
-                    return null;
-                }
-                return (result.body._source as Document) || null;
+                const searchBody = result.body as unknown as SearchBody;
+                return searchBody.hits.hits.map((hit) => hit._source);
             })
             .catch((e: unknown) => {
                 logException(e);
@@ -53,34 +75,13 @@ export class XpArchiveOpenSearchClient {
             });
     }
 
-    public async getLatestDocument(
-        index: string,
-        nodeId: string,
-        locale: string
-    ): Promise<XpArchiveDocument | null> {
-        type SearchBody = {
-            hits: { hits: Array<{ _source: XpArchiveDocument }> };
-        };
-
+    // One snapshot of a page with its content, or null when it isn't a page snapshot
+    public async getPageSnapshot(key: string, number: number): Promise<PageSnapshot | null> {
         return this.client
-            .search({
-                index,
-                body: {
-                    query: {
-                        bool: {
-                            filter: [
-                                { term: { 'nodeId.keyword': nodeId } },
-                                { term: { 'locale.keyword': locale } },
-                            ],
-                        },
-                    },
-                    sort: [{ timestamp: { order: 'desc' } }],
-                    size: 1,
-                },
-            })
+            .get({ index: SNAPSHOTS_INDEX, id: `${key}:${number}` }, { ignore: [404] })
             .then((result) => {
-                const searchBody = result.body as unknown as SearchBody;
-                return searchBody.hits.hits[0]?._source ?? null;
+                const snapshot = result.body._source as PageSnapshot | undefined;
+                return snapshot?.status === 'page' ? snapshot : null;
             })
             .catch((e: unknown) => {
                 logException(e);
@@ -88,40 +89,13 @@ export class XpArchiveOpenSearchClient {
             });
     }
 
-    // Henter alle indekserte versjoner av én node, sortert nyest først.
-    // Brukes i stedet for å spørre XP om versjonslisten når dokumentet allerede
-    // er funnet i OpenSearch – slik at innholdsvisning ikke trenger XP live.
-    public async getVersionsFromIndex(
-        index: string,
-        nodeId: string,
-        locale: string
-    ): Promise<XpArchiveDocument[] | null> {
-        type SearchBody = { hits: { hits: Array<{ _source: XpArchiveDocument }> } };
-
+    // The stylesheet that every snapshot is shown with. The ingestion stores it each time it starts.
+    public async getStylesheet(): Promise<string | null> {
         return this.client
-            .search({
-                index,
-                body: {
-                    query: {
-                        bool: {
-                            filter: [
-                                { term: { 'nodeId.keyword': nodeId } },
-                                { term: { 'locale.keyword': locale } },
-                            ],
-                        },
-                    },
-                    sort: [{ timestamp: { order: 'desc' } }],
-                    // 1000 versjoner er en praktisk grense: de fleste sider har
-                    // noen hundre versjoner (AAP-siden har ~283). Nås taket er UI-et
-                    // uansett ubrukelig (1000 knapper i versjonslisten) før grensen
-                    // her blir det egentlige problemet – håndter begge samtidig da.
-                    size: 1000,
-                },
-            })
+            .get({ index: STATE_INDEX, id: 'stylesheet' }, { ignore: [404] })
             .then((result) => {
-                const searchBody = result.body as unknown as SearchBody;
-                const docs = searchBody.hits.hits.map((h) => h._source);
-                return docs.length > 0 ? docs : null;
+                const css: unknown = result.body._source?.css;
+                return typeof css === 'string' ? css : null;
             })
             .catch((e: unknown) => {
                 logException(e);

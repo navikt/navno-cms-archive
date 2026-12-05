@@ -22,7 +22,7 @@ spec:
       enabled: true
       runtime: nodejs
   openSearch:
-    access: readwrite
+    access: read
     instance: {{ openSearchInstance }}
   accessPolicy:
     outbound:
@@ -34,6 +34,8 @@ spec:
   env:
     - name: READ_FROM_INDEX
       value: "{{ readFromIndex }}"
+    - name: ARCHIVE_INDEX_PREFIX
+      value: "{{ archiveIndexPrefix }}"
   envFrom:
     - secret: {{ secret }}
   replicas:

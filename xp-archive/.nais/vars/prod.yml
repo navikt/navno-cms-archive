@@ -5,3 +5,4 @@ secret: nav-enonicxp
 openSearchInstance: xp-cms-archive
 appName: navno-xp-archive
 readFromIndex: 'false'
+archiveIndexPrefix: ''

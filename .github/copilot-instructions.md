@@ -91,7 +91,7 @@ Services are classes; public methods are Express `RequestHandler`s, private meth
 Each app has its own `.env-template`. Key vars:
 
 - **legacy-archive**: `OPEN_SEARCH_URI`, `OPEN_SEARCH_USERNAME`, `OPEN_SEARCH_PASSWORD`, `APP_PORT=3399`
-- **xp-archive**: `XP_ORIGIN`, `SERVICE_SECRET`, `HTML_RENDER_API`, `APP_PORT=3499`, `READ_FROM_INDEX`, `OPEN_SEARCH_URI`, `OPEN_SEARCH_USERNAME`, `OPEN_SEARCH_PASSWORD`
+- **xp-archive**: `XP_ORIGIN`, `SERVICE_SECRET`, `HTML_RENDER_API`, `APP_PORT=3499`, `READ_FROM_INDEX`, `ARCHIVE_INDEX_PREFIX`, `OPEN_SEARCH_URI`, `OPEN_SEARCH_USERNAME`, `OPEN_SEARCH_PASSWORD`
 
 ### Styling
 
@@ -114,5 +114,5 @@ Each app has its own `.env-template`. Key vars:
 
 - Data fetched from `nav-enonicxp` proxy (URL: `XP_ORIGIN` env var) using `SERVICE_SECRET` header
 - `HTML_RENDER_API` used to render XP content components server-side via a separate render service
-- `READ_FROM_INDEX=true` serves documents and versions from the OpenSearch index. Otherwise (the default) they come from XP live. The content tree and search always come from XP. Requires the `OPEN_SEARCH_*` vars
+- `READ_FROM_INDEX=true` serves pages and their versions from the snapshots that navno-cms-archive-ingestion writes to OpenSearch, one version per snapshot. `ARCHIVE_INDEX_PREFIX` goes before the index names (`replay-test-` in dev, for the replay's test run). Otherwise (the default) pages and versions come from XP live. The content tree and search always come from XP. Requires the `OPEN_SEARCH_*` vars
 - PDF export uses Puppeteer (launched once per server process)

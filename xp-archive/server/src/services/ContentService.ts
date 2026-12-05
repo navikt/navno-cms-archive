@@ -8,12 +8,10 @@ import {
 } from '../../../shared/types';
 import { RequestHandler } from 'express';
 import { validateQuery } from '../utils/params';
-import {
-    XP_ARCHIVE_INDEX,
-    XpArchiveOpenSearchClient,
-} from '../opensearch/XpArchiveOpenSearchClient';
-import { XpArchiveDocument } from '../opensearch/types';
+import { XpArchiveOpenSearchClient } from '../opensearch/XpArchiveOpenSearchClient';
 import { readFromIndex } from '../utils/readFromIndex';
+import { findShownVersion, getPageKey, toContent, toVersionReferences } from '../utils/snapshots';
+import { renderSnapshotDocument } from '../utils/snapshotDocument';
 
 export class ContentService {
     private readonly CONTENT_PROPS_API = xpServiceUrl('externalArchive/content');
@@ -42,56 +40,13 @@ export class ContentService {
         expandAll?: boolean
     ): Promise<ContentServiceResponse | null> {
         if (this.openSearchClient && readFromIndex()) {
-            const openSearchDocument = versionId
-                ? await this.openSearchClient.getDocument<XpArchiveDocument>(
-                      XP_ARCHIVE_INDEX,
-                      `${contentId}:${versionId}`
-                  )
-                : await this.openSearchClient.getLatestDocument(
-                      XP_ARCHIVE_INDEX,
-                      contentId,
-                      locale
-                  );
-
-            if (openSearchDocument?.locale === locale) {
-                // Hent versjonslisten fra OpenSearch, ikke XP – unngår avhengighet til
-                // XP live for innhold som allerede er indeksert.
-                const indexedVersions = await this.openSearchClient.getVersionsFromIndex(
-                    XP_ARCHIVE_INDEX,
-                    contentId,
-                    locale
-                );
-                const versions: VersionReference[] = indexedVersions
-                    ? indexedVersions.map((doc) => ({
-                          versionId: doc.versionId,
-                          nodeId: doc.nodeId,
-                          nodePath: doc.path,
-                          timestamp: doc.timestamp,
-                          modifiedTime: doc.modifiedTime,
-                          locale: doc.locale,
-                          displayName: doc.displayName,
-                          type: doc.type,
-                      }))
-                    : [
-                          {
-                              versionId: openSearchDocument.versionId,
-                              nodeId: openSearchDocument.nodeId,
-                              nodePath: openSearchDocument.path,
-                              timestamp: openSearchDocument.timestamp,
-                              modifiedTime: openSearchDocument.modifiedTime,
-                              locale: openSearchDocument.locale,
-                              displayName: openSearchDocument.displayName,
-                              type: openSearchDocument.type,
-                          },
-                      ];
-
-                return {
-                    html: openSearchDocument.html,
-                    json: openSearchDocument.json,
-                    versions,
-                    source: 'opensearch',
-                };
-            }
+            return this.fetchFromArchive(
+                this.openSearchClient,
+                contentId,
+                locale,
+                versionId,
+                expandAll
+            );
         }
 
         const xpResponse = await fetchJson<XPContentServiceResponse>(this.CONTENT_PROPS_API, {
@@ -127,6 +82,44 @@ export class ContentService {
             json: contentRaw,
             versions,
             source: 'xp',
+        };
+    }
+
+    // A page from the archive that navno-cms-archive-ingestion writes. Null when the archive has no snapshot of that
+    // version of the page.
+    private async fetchFromArchive(
+        archive: XpArchiveOpenSearchClient,
+        contentId: string,
+        locale: string,
+        versionId?: string,
+        expandAll?: boolean
+    ): Promise<ContentServiceResponse | null> {
+        const key = getPageKey(contentId, locale);
+
+        const snapshots = await archive.getSnapshots(key);
+        if (!snapshots) {
+            return null;
+        }
+
+        const versions = toVersionReferences(snapshots, contentId, locale);
+        const version = findShownVersion(versions, versionId);
+        if (!version) {
+            return null;
+        }
+
+        const [snapshot, css] = await Promise.all([
+            archive.getPageSnapshot(key, Number(version.versionId)),
+            archive.getStylesheet(),
+        ]);
+        if (!snapshot) {
+            return null;
+        }
+
+        return {
+            html: renderSnapshotDocument(snapshot, css, expandAll ? 'open' : 'closed'),
+            json: toContent(snapshot, version),
+            versions,
+            source: 'opensearch',
         };
     }
 

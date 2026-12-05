@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Detail, Heading } from '@navikt/ds-react';
+import { Alert, Detail, Heading } from '@navikt/ds-react';
 import { useAppState } from '../context/appState/useAppState';
 import { ViewSelector, ViewVariant } from 'client/viewSelector/ViewSelector';
 import { ContentView } from '../contentView/ContentView';
@@ -76,6 +76,14 @@ export const Content = () => {
 
     if (!selectedContentId) {
         return <EmptyState />;
+    }
+
+    if (!isLoading && data === null) {
+        return (
+            <div className={style.content}>
+                <Alert variant="info">Fant ikke denne siden i arkivet.</Alert>
+            </div>
+        );
     }
 
     const unpublishedTime = data?.json?.unpublishedTime;
