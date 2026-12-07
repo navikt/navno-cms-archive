@@ -21,13 +21,29 @@ spec:
     autoInstrumentation:
       enabled: true
       runtime: nodejs
+  openSearch:
+    access: read
+    instance: {{ openSearchInstance }}
   accessPolicy:
     outbound:
       rules:
         - application: {{ xpFrontendApp }}
+        {{#if pdfGeneratorUrl}}
+        - application: navno-cms-archive-pdf-generator
+        {{/if}}
       external:
         - host: {{ xpHost }}
         - host: cdn.nav.no
+  env:
+    - name: READ_FROM_INDEX
+      value: "{{ readFromIndex }}"
+    - name: ARCHIVE_INDEX_PREFIX
+      value: "{{ archiveIndexPrefix }}"
+    {{#if pdfGeneratorUrl}}
+    # PDFs of snapshots from the archive are made by navno-cms-archive-pdf-generator, and the rest with Puppeteer
+    - name: PDF_GENERATOR_URL
+      value: "{{ pdfGeneratorUrl }}"
+    {{/if}}
   envFrom:
     - secret: {{ secret }}
   replicas:

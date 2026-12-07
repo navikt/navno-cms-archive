@@ -4,9 +4,11 @@ import {
     contentDispositionHeader,
     generateErrorFilename,
     generatePdfFilename,
+    generatePdfHeaderDocument,
     generatePdfInfo,
     pixelWidthToA4Scale,
 } from 'utils/pdf-utils';
+import { convertToPdf } from 'utils/pdfGenerator';
 import { getBrowser } from '@common/server/utils/browser';
 import { RequestHandler, Response } from 'express';
 import { validateQuery } from 'utils/params';
@@ -119,6 +121,11 @@ export class PdfService {
             };
         }
 
+        const generatorUrl = process.env.PDF_GENERATOR_URL;
+        if (generatorUrl && content.source === 'opensearch') {
+            return this.generateArchivePdf(content, html, generatorUrl);
+        }
+
         const widthActual = width >= MIN_WIDTH_PX ? width : DEFAULT_WIDTH_PX;
 
         let page: Page | undefined;
@@ -198,6 +205,36 @@ export class PdfService {
                     );
                 });
             }
+        }
+    }
+
+    // A snapshot from the archive is converted by navno-cms-archive-pdf-generator, with the stylesheet of the archive.
+    // Its accordions are open, since generatePdfHandler fetches the content with expandAll.
+    private async generateArchivePdf(
+        content: ContentServiceResponse,
+        html: string,
+        generatorUrl: string
+    ): Promise<PdfResult> {
+        const { json } = content;
+
+        try {
+            const pdf = await convertToPdf(generatorUrl, html, generatePdfHeaderDocument(content));
+
+            return {
+                data: pdf,
+                timestamp: json.createdTime,
+                filename: generatePdfFilename(content),
+                displayName: json.displayName,
+            };
+        } catch (e) {
+            const msg = `Error while generating PDF for content version ${json._versionKey} - ${getErrorMessage(e)}`;
+            console.error(msg);
+            return {
+                data: Buffer.from(msg),
+                timestamp: json.createdTime,
+                filename: generateErrorFilename(content),
+                displayName: json.displayName,
+            };
         }
     }
 }
