@@ -2,4 +2,8 @@ appOrigin: https://cms-arkiv.ansatt.dev.nav.no
 xpHost: www.dev.nav.no
 xpFrontendApp: nav-enonicxp-frontend-dev1
 secret: nav-enonicxp-dev1
+openSearchInstance: cms-archive-prototype
 appName: navno-xp-archive
+readFromIndex: 'true'
+archiveIndexPrefix: replay-test-
+pdfGeneratorUrl: http://navno-cms-archive-pdf-generator

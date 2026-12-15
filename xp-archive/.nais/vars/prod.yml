@@ -2,4 +2,7 @@ appOrigin: https://cms-arkiv.ansatt.nav.no
 xpHost: www.nav.no
 xpFrontendApp: nav-enonicxp-frontend
 secret: nav-enonicxp
+openSearchInstance: xp-cms-archive
 appName: navno-xp-archive
+readFromIndex: 'false'
+archiveIndexPrefix: ''
